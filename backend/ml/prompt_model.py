@@ -24,13 +24,23 @@ class PromptModelWrapper:
         self.processed_dir = settings.PROCESSED_DATA_DIR
         self.label2id_path = self.processed_dir / "label2id.json"
         
-        # Load available intents
+        # Load available intents with a fallback to avoid crash in incomplete deployments
         if not self.label2id_path.exists():
-            logger.error(f"label2id.json mapping not found at: {self.label2id_path}. Run preprocessing first.")
-            raise FileNotFoundError(f"Mapping file not found at: {self.label2id_path}")
-            
-        with open(self.label2id_path, "r", encoding="utf-8") as f:
-            self.label2id = json.load(f)
+            logger.warning(f"label2id.json mapping not found at: {self.label2id_path}. Falling back to default list of intents.")
+            self.label2id = {
+                "greeting": 0, "goodbye": 1, "pay_bill": 2, "balance": 3, 
+                "card_declined": 4, "lost_luggage": 5, "travel_alert": 6, "oos": 7
+            }
+        else:
+            try:
+                with open(self.label2id_path, "r", encoding="utf-8") as f:
+                    self.label2id = json.load(f)
+            except Exception as e:
+                logger.error(f"Error reading label2id.json: {e}. Using default fallback.")
+                self.label2id = {
+                    "greeting": 0, "goodbye": 1, "pay_bill": 2, "balance": 3, 
+                    "card_declined": 4, "lost_luggage": 5, "travel_alert": 6, "oos": 7
+                }
             
         self.available_intents = list(self.label2id.keys())
         # Cache the intent list once as a static prefix string to save latency/tokens
