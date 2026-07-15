@@ -1,0 +1,150 @@
+import json
+import math
+import time
+from pathlib import Path
+from typing import Dict, Any, List
+import torch
+import torch.nn.functional as F
+from transformers import AutoTokenizer, AutoModelForCausalLM
+from loguru import logger
+from backend.utils.config import settings
+
+class PromptModelWrapper:
+    def __init__(self):
+        self.device = "cpu"
+        self.model_name = settings.model.prompt_model_name
+        self.processed_dir = settings.PROCESSED_DATA_DIR
+        self.label2id_path = self.processed_dir / "label2id.json"
+        
+        # Load available intents
+        if not self.label2id_path.exists():
+            logger.error(f"label2id.json mapping not found at: {self.label2id_path}. Run preprocessing first.")
+            raise FileNotFoundError(f"Mapping file not found at: {self.label2id_path}")
+            
+        with open(self.label2id_path, "r", encoding="utf-8") as f:
+            self.label2id = json.load(f)
+            
+        self.available_intents = list(self.label2id.keys())
+        # Cache the intent list once as a static prefix string to save latency/tokens
+        self.cached_intent_list = ", ".join(self.available_intents)
+        logger.info(f"Cached {len(self.available_intents)} intents list for prompt prefix.")
+        
+        self.tokenizer = None
+        self.model = None
+        self.is_loaded = False
+
+    def load_model(self):
+        """Loads tokenizer and model weights on CPU. Done once at startup."""
+        if self.is_loaded:
+            return
+            
+        logger.info(f"Loading prompting model: {self.model_name} on CPU...")
+        start_time = time.time()
+        
+        self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+        self.model = AutoModelForCausalLM.from_pretrained(
+            self.model_name,
+            torch_dtype=torch.float32
+        ).to(self.device)
+        
+        # Set pad token if not set
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
+            
+        self.is_loaded = True
+        logger.info(f"Prompting model loaded successfully in {time.time() - start_time:.2f}s.")
+
+    def predict(self, sentence: str) -> Dict[str, Any]:
+        """
+        Runs prompting baseline classification.
+        Returns a dict with predicted_intent, confidence, latency_ms, prompt_tokens, and completion_tokens.
+        """
+        if not self.is_loaded:
+            raise RuntimeError("Model is not loaded. Call load_model() first.")
+            
+        start_time = time.time()
+        
+        # Format the prompt exactly as requested in the template
+        prompt = (
+            "You are an intent classification assistant.\n"
+            f"Available intents: {self.cached_intent_list}\n\n"
+            f'Sentence: "{sentence}"\n\n'
+            "Return only the intent label, exactly as written above, with nothing else."
+        )
+        
+        inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
+        prompt_tokens = inputs.input_ids.shape[1]
+        
+        with torch.no_grad():
+            outputs = self.model.generate(
+                **inputs,
+                max_new_tokens=15,
+                return_dict_in_generate=True,
+                output_scores=True,
+                pad_token_id=self.tokenizer.eos_token_id,
+                eos_token_id=self.tokenizer.eos_token_id,
+                temperature=0.1,  # low temperature for deterministic class choices
+                do_sample=False
+            )
+            
+        # Determine sequence extraction
+        generated_sequence = outputs.sequences[0]
+        generated_tokens = generated_sequence[prompt_tokens:]
+        completion_tokens = len(generated_tokens)
+        
+        # Decode prediction
+        prediction_text = self.tokenizer.decode(generated_tokens, skip_special_tokens=True).strip()
+        
+        # Post-process prediction: strip quotes, periods, and perform case-insensitive matching
+        cleaned_pred = prediction_text.strip().strip("'\"`.").strip().lower()
+        
+        matched_intent = "oos"
+        for intent in self.available_intents:
+            if cleaned_pred == intent.lower():
+                matched_intent = intent
+                break
+                
+        # Calculate confidence from token logprobs
+        # If output_scores contains the generation logits, we compute token probabilities
+        confidence = 0.0
+        logprobs = []
+        
+        # Check if scores are returned and match generated tokens
+        if hasattr(outputs, "scores") and len(outputs.scores) == len(generated_tokens) and len(generated_tokens) > 0:
+            try:
+                for idx, token_id in enumerate(generated_tokens):
+                    logits = outputs.scores[idx][0]  # batch size 1
+                    step_logprobs = F.log_softmax(logits, dim=-1)
+                    token_logprob = step_logprobs[token_id].item()
+                    logprobs.append(token_logprob)
+                
+                # Heuristic: convert average logprobs to a final confidence probability
+                mean_logprob = sum(logprobs) / len(logprobs)
+                confidence = math.exp(mean_logprob)
+            except Exception as e:
+                logger.warning(f"Error calculating logprobs: {e}. Falling back to default heuristic.")
+                confidence = self._get_heuristic_confidence(matched_intent, cleaned_pred)
+        else:
+            # Documented fallback heuristic: if the token scores are not available, we rate exact match
+            # with 0.95 confidence, and 0.50 if fallback to 'oos' due to parse failure.
+            confidence = self._get_heuristic_confidence(matched_intent, cleaned_pred)
+            
+        latency_ms = (time.time() - start_time) * 1000
+        
+        return {
+            "predicted_intent": matched_intent,
+            "confidence": round(confidence, 4),
+            "latency_ms": round(latency_ms, 2),
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens
+        }
+
+    def _get_heuristic_confidence(self, matched_intent: str, cleaned_pred: str) -> float:
+        """
+        Documented heuristic fallback: 
+        - 0.95 if the model's generated text closely matches an existing intent
+        - 0.50 if the model's text was unmapped, forcing a fallback to 'oos'
+        """
+        if matched_intent != "oos" or cleaned_pred == "oos":
+            return 0.95
+        return 0.50

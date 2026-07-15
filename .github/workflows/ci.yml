@@ -1,0 +1,59 @@
+name: IntentClassifier Pro CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: intentclassifier
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - name: Check out repository code
+      uses: actions/checkout@v3
+
+    - name: Set up Python 3.11
+      uses: actions/setup-python@v4
+      with:
+        python-version: "3.11"
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r backend/requirements.txt
+        pip install pytest pytest-asyncio nest-asyncio aiosqlite
+
+    - name: Verify database migrations and schema upgrade
+      env:
+        DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/intentclassifier
+        PYTHONPATH: ${{ github.workspace }}
+      run: |
+        cd backend
+        alembic upgrade head
+
+    - name: Execute pytest test suite
+      env:
+        DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/intentclassifier
+        SECRET_KEY: testsecretkeyforci
+        MODEL_PATH: checkpoints/
+        PYTHONPATH: ${{ github.workspace }}
+      run: |
+        pytest tests/

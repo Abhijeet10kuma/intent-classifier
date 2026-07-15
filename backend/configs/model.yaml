@@ -1,0 +1,7 @@
+model:
+  name: "IntentClassifier Pro"
+  version: "1.0.0"
+  type: "prompted_llm" # default model type
+  checkpoint_path: "checkpoints/default"
+  base_lora_model: "distilbert-base-uncased"
+  prompt_model_name: "Qwen/Qwen2.5-0.5B-Instruct"

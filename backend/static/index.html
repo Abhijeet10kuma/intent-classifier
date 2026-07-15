@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS — IntentClassifier Pro</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Three.js + GSAP Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollToPlugin.min.js"></script>
+
+    <style>
+        :root {
+            --bg-dark-1: #0A0505;
+            --bg-dark-2: #120707;
+            --neon-red: #FF2E3E;
+            --primary-red: #E11B2E;
+            --deep-red: #5A0A12;
+            --text-white: #F5F3F1;
+            --text-muted: #9A9694;
+            --card-bg: rgba(14, 8, 8, 0.65);
+            --card-border: rgba(225, 27, 46, 0.16);
+            --card-border-active: rgba(225, 27, 46, 0.4);
+            
+            --font-display: 'Plus Jakarta Sans', sans-serif;
+            --font-tech: 'Space Grotesk', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: radial-gradient(circle at center, var(--bg-dark-2) 0%, var(--bg-dark-1) 100%);
+            color: var(--text-white);
+            font-family: var(--font-display);
+            overflow-x: hidden;
+            scrollbar-width: none;
+        }
+
+        body::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* 3D WebGL Canvas container */
+        #webgl-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Ambient Glow Backdrop Layer */
+        .ambient-red-tint {
+            position: fixed;
+            width: 900px;
+            height: 900px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(225, 27, 46, 0.05) 0%, transparent 70%);
+            left: 50%;
+            top: 50%;
+            transform: translate(-30%, -40%);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Circular background lines texture */
+        .ring-bg-layer {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 800px;
+            height: 800px;
+            border: 1px solid rgba(225, 27, 46, 0.02);
+            border-radius: 50%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Sticky Header Navigation */
+        .nexus-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 1.5rem 4rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+            background: rgba(10, 5, 5, 0.85); /* Solid transparent overlay without blur */
+            transition: all 0.5s ease;
+        }
+
+        .logo-wordmark {
+            font-family: var(--font-tech);
+            font-size: 1.6rem;
+            font-weight: 400;
+            letter-spacing: 0.35em;
+            text-transform: uppercase;
+            color: var(--text-white);
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        /* Custom "E" with red diagonal slash */
+        .logo-wordmark span.letter-e {
+            position: relative;
+            display: inline-block;
+            color: transparent;
+        }
+
+        .logo-wordmark span.letter-e::before {
+            content: 'E';
+            position: absolute;
+            left: 0;
+            top: 0;
+            color: var(--text-white);
+        }
+
+        .logo-wordmark span.letter-e::after {
+            content: '';
+            position: absolute;
+            left: -2px;
+            top: 50%;
+            width: calc(100% + 4px);
+            height: 2px;
+            background-color: var(--primary-red);
+            transform: translateY(-50%) rotate(-25deg);
+            box-shadow: 0 0 8px var(--neon-red);
+        }
+
+        .nav-menu {
+            display: flex;
+            gap: 3rem;
+            list-style: none;
+            font-family: var(--font-tech);
+            font-size: 0.85rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+        }
+
+        .nav-link {
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: color 0.3s ease;
+            cursor: pointer;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            color: var(--text-white);
+        }
+
+        .sys-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            font-family: var(--font-tech);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--neon-red);
+            background-color: rgba(255, 46, 62, 0.04);
+            border: 1px solid rgba(255, 46, 62, 0.1);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .sys-indicator span {
+            width: 8px;
+            height: 8px;
+            background-color: var(--neon-red);
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 8px var(--neon-red);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 46, 62, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(255, 46, 62, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 46, 62, 0); }
+        }
+
+        /* Scrollable layout sections - no blurring panel overlays */
+        .scroll-section {
+            position: relative;
+            min-height: 100vh;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            padding: 8rem 8% 4rem 8%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .section-content {
+            width: 100%;
+            pointer-events: auto;
+        }
+
+        /* Eyebrow Label */
+        .eyebrow {
+            font-family: var(--font-tech);
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--primary-red);
+            text-transform: uppercase;
+            letter-spacing: 0.4em;
+            margin-bottom: 1.25rem;
+            display: inline-block;
+            filter: drop-shadow(0 0 4px rgba(225, 27, 46, 0.4));
+        }
+
+        .section-title {
+            font-size: 3.25rem;
+            font-weight: 700;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            margin-bottom: 1.5rem;
+            color: var(--text-white);
+        }
+
+        .section-title span {
+            color: var(--primary-red);
+            filter: drop-shadow(0 0 10px rgba(225, 27, 46, 0.2));
+        }
+
+        .section-desc {
+            font-size: 1.05rem;
+            font-weight: 300;
+            line-height: 1.6;
+            color: var(--text-muted);
+            margin-bottom: 2rem;
+        }
+
+        /* Tactical corners for HUD cards - NO backdrop-filter blurring */
+        .cyber-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 2.25rem;
+            margin-bottom: 1.5rem;
+            position: relative;
+            box-shadow: 0 12px 35px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        /* High-tech tactical corner accents */
+        .cyber-card::before {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: -1px;
+            width: 12px;
+            height: 12px;
+            border-top: 2px solid var(--primary-red);
+            border-left: 2px solid var(--primary-red);
+            border-top-left-radius: 16px;
+        }
+
+        .cyber-card::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            right: -1px;
+            width: 12px;
+            height: 12px;
+            border-bottom: 2px solid var(--primary-red);
+            border-right: 2px solid var(--primary-red);
+            border-bottom-right-radius: 16px;
+        }
+
+        .cyber-card:hover {
+            border-color: var(--card-border-active);
+            box-shadow: 0 15px 40px rgba(225, 27, 46, 0.05);
+        }
+
+        .cyber-card-title {
+            font-family: var(--font-tech);
+            font-size: 1.05rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: var(--text-white);
+        }
+
+        .cyber-card-title i {
+            color: var(--primary-red);
+            filter: drop-shadow(0 0 5px var(--neon-red));
+        }
+
+        /* Inputs & forms */
+        .cyber-input-group {
+            display: flex;
+            gap: 1rem;
+            background: rgba(10, 5, 5, 0.85);
+            border: 1px solid var(--card-border);
+            padding: 0.45rem;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .cyber-input-group:focus-within {
+            border-color: var(--card-border-active);
+            box-shadow: 0 0 15px rgba(225, 27, 46, 0.15);
+        }
+
+        .cyber-text-input {
+            flex-grow: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-white);
+            font-size: 1rem;
+            padding: 0.5rem 1rem;
+        }
+
+        .cyber-text-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .cyber-btn {
+            background: linear-gradient(135deg, var(--primary-red), var(--deep-red));
+            color: var(--text-white);
+            border: 1px solid rgba(255, 46, 62, 0.3);
+            padding: 0.75rem 1.6rem;
+            border-radius: 8px;
+            font-family: var(--font-tech);
+            font-size: 0.9rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            transition: all 0.3s ease;
+        }
+
+        .cyber-btn:hover:not(:disabled) {
+            box-shadow: 0 0 15px rgba(225, 27, 46, 0.4);
+            border-color: var(--primary-red);
+            transform: translateY(-1px);
+        }
+
+        .cyber-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* SECTION SPECIFIC LAYOUTS */
+        /* Section 0: Hero & Playground (Normal Left-to-Right layout) */
+        .hero-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4rem;
+            align-items: center;
+        }
+
+        .hero-text-wrapper {
+            max-width: 600px;
+        }
+
+        .hero-tag-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .version-badge {
+            font-family: var(--font-tech);
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--neon-red);
+            background: rgba(255, 46, 62, 0.08);
+            border: 1px solid rgba(255, 46, 62, 0.25);
+            padding: 0.25rem 0.6rem;
+            border-radius: 12px;
+            letter-spacing: 0.05em;
+        }
+
+        .hero-main-title {
+            font-size: 3.65rem !important;
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, #FFF 50%, rgba(255, 46, 62, 0.75) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1.5rem;
+        }
+
+        .hero-main-title span {
+            color: var(--neon-red);
+            -webkit-text-fill-color: initial;
+            filter: drop-shadow(0 0 12px rgba(255, 46, 62, 0.35));
+        }
+
+        .hero-sub-desc {
+            font-size: 1.1rem;
+            font-weight: 300;
+            line-height: 1.6;
+            color: var(--text-muted);
+            margin-bottom: 2rem;
+        }
+
+        /* Quick Scenario Chips shortcuts */
+        .quick-scenarios {
+            margin-top: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .scenario-label {
+            font-family: var(--font-tech);
+            font-size: 0.75rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .scenario-chips {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .chip-btn {
+            background: rgba(225, 27, 46, 0.05);
+            border: 1px solid rgba(225, 27, 46, 0.15);
+            color: var(--text-white);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s ease;
+        }
+
+        .chip-btn:hover {
+            background: rgba(225, 27, 46, 0.15);
+            border-color: var(--primary-red);
+            box-shadow: 0 0 10px rgba(225, 27, 46, 0.25);
+        }
+
+        .playground-wrapper {
+            max-width: 600px;
+        }
+
+        .compare-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .model-card {
+            background: rgba(10, 5, 5, 0.55);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            position: relative;
+        }
+
+        .model-card.finetuned {
+            border-color: rgba(255, 46, 62, 0.25);
+        }
+
+        .model-card-title {
+            font-family: var(--font-tech);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 0.75rem;
+        }
+
+        .model-status-dot {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-family: var(--font-tech);
+            font-size: 0.65rem;
+            letter-spacing: 0.05em;
+            color: #00f5d4;
+            position: absolute;
+            top: 1.25rem;
+            right: 1.25rem;
+        }
+
+        .model-status-dot.prompt-status {
+            color: var(--text-muted);
+        }
+
+        .model-status-dot span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: #00f5d4;
+        }
+
+        .model-status-dot.prompt-status span {
+            background-color: var(--text-muted);
+        }
+
+        .model-intent {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--text-white);
+            margin-bottom: 0.5rem;
+        }
+
+        .model-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            border-top: 1px solid rgba(255, 255, 255, 0.03);
+            padding-top: 0.5rem;
+            margin-top: 0.75rem;
+        }
+
+        .model-meta span strong {
+            color: var(--text-white);
+        }
+
+        .latency-comp-wrapper {
+            margin-top: 1.5rem;
+            background: rgba(10, 5, 5, 0.55);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+
+        .latency-row {
+            margin-bottom: 0.75rem;
+        }
+
+        .latency-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .latency-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 0.3rem;
+        }
+
+        .latency-track {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .latency-fill {
+            height: 100%;
+            background: linear-gradient(to right, var(--deep-red), var(--primary-red));
+            width: 0%;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 8px var(--neon-red);
+        }
+
+        .discrepancy-bar {
+            display: none;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.8rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+        }
+
+        .match-yes {
+            background-color: rgba(0, 245, 212, 0.04);
+            border: 1px solid rgba(0, 245, 212, 0.15);
+            color: #00f5d4;
+        }
+
+        .match-no {
+            background-color: rgba(255, 46, 62, 0.04);
+            border: 1px solid rgba(255, 46, 62, 0.2);
+            color: var(--neon-red);
+        }
+
+        /* Section 1: Evaluation Metrics (Flipped Layout: Visuals left, Text right) */
+        .evaluation-layout {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 4rem;
+            align-items: flex-start;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.25rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: rgba(10, 5, 5, 0.55);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            text-align: center;
+        }
+
+        .stat-val {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--text-white);
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-label {
+            font-family: var(--font-tech);
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .evaluation-visuals {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .chart-split {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .chart-container {
+            height: 220px;
+            position: relative;
+        }
+
+        .matrix-wrapper {
+            overflow-x: auto;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .matrix-grid-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            text-align: center;
+        }
+
+        .matrix-grid-table th, .matrix-grid-table td {
+            padding: 0.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.01);
+            color: var(--text-muted);
+        }
+
+        .matrix-grid-table th {
+            background: rgba(10, 5, 5, 0.4);
+            color: var(--text-white);
+        }
+
+        .matrix-grid-table td {
+            color: var(--text-white);
+        }
+
+        /* Section 2: Prediction Logs (Normal Layout: Table left, Text right) */
+        .logs-layout {
+            display: grid;
+            grid-template-columns: 1.25fr 0.75fr;
+            gap: 4rem;
+            align-items: flex-start;
+        }
+
+        .logs-text-wrapper {
+            max-width: 600px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 400px;
+        }
+
+        .table-scroller {
+            overflow-x: auto;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        .cyber-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            text-align: left;
+        }
+
+        .cyber-table th, .cyber-table td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        .cyber-table th {
+            font-family: var(--font-tech);
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            background: rgba(10, 5, 5, 0.6);
+        }
+
+        .cyber-table tbody tr:hover {
+            background-color: rgba(255, 255, 255, 0.01);
+        }
+
+        .model-badge {
+            font-family: var(--font-tech);
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .badge-prompt {
+            background-color: rgba(255, 255, 255, 0.04);
+            color: var(--text-muted);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .badge-lora {
+            background-color: rgba(225, 27, 46, 0.06);
+            color: var(--neon-red);
+            border: 1px solid rgba(225, 27, 46, 0.15);
+        }
+
+        .table-pagination {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+        }
+
+        .page-info {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .pagination-controls {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .page-btn {
+            background: rgba(10, 5, 5, 0.4);
+            border: 1px solid var(--card-border);
+            color: var(--text-white);
+            width: 32px;
+            height: 32px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .page-btn:hover:not(:disabled) {
+            border-color: var(--primary-red);
+            color: var(--primary-red);
+        }
+
+        .page-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* Section 3: Training & Runs (Flipped Layout: Experiments left, Parameters right) */
+        .training-layout {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 4rem;
+            align-items: flex-start;
+        }
+
+        .train-job-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 46, 62, 0.02);
+            border: 1px solid rgba(255, 46, 62, 0.1);
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin-top: 1rem;
+        }
+
+        .job-detail h4 {
+            font-family: var(--font-tech);
+            font-size: 0.9rem;
+            color: var(--text-white);
+            margin-bottom: 0.25rem;
+        }
+
+        .job-detail p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .status-tag {
+            font-family: var(--font-tech);
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.25rem 0.6rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .status-tag.active {
+            background: rgba(255, 159, 28, 0.08);
+            color: #ff9f1c;
+            border: 1px solid rgba(255, 159, 28, 0.15);
+            animation: blink 1.2s infinite;
+        }
+
+        .status-tag.success {
+            background: rgba(0, 245, 212, 0.08);
+            color: #00f5d4;
+            border: 1px solid rgba(0, 245, 212, 0.15);
+        }
+
+        .status-tag.fail {
+            background: rgba(255, 46, 62, 0.08);
+            color: var(--neon-red);
+            border: 1px solid rgba(255, 46, 62, 0.15);
+        }
+
+        @keyframes blink {
+            50% { opacity: 0.5; }
+        }
+
+        @media (max-width: 1200px) {
+            .hero-layout, .evaluation-layout, .training-layout, .logs-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient glowing backgrounds -->
+    <div class="ambient-red-tint"></div>
+    <div class="ring-bg-layer"></div>
+
+    <!-- 3D WebGL Cube Container -->
+    <div id="webgl-container"></div>
+
+    <!-- Sticky Header -->
+    <header class="nexus-header">
+        <div class="logo-wordmark" onclick="scrollToSection(0)">
+            N<span class="letter-e">E</span>XUS
+        </div>
+        <ul class="nav-menu">
+            <li><a class="nav-link active" onclick="scrollToSection(0)">Overview</a></li>
+            <li><a class="nav-link" onclick="scrollToSection(1)">Technology</a></li>
+            <li><a class="nav-link" onclick="scrollToSection(2)">Visualizer</a></li>
+            <li><a class="nav-link" onclick="scrollToSection(3)">Performance</a></li>
+        </ul>
+        <div class="sys-indicator">
+            <span></span> System Connected
+        </div>
+    </header>
+
+    <!-- SECTION 1: OVERVIEW & PLAYGROUND COMPARE (Normal Layout: Text Left, Card Right) -->
+    <section id="section-0" class="scroll-section">
+        <div class="section-content hero-layout">
+            <div class="hero-text-wrapper">
+                <div class="hero-tag-wrapper">
+                    <span class="eyebrow" style="margin-bottom: 0;">SYSTEM STATUS: OPERATIONAL</span>
+                    <span class="version-badge">v1.0.4 PRO</span>
+                </div>
+                <h1 class="hero-main-title">BENCHMARKING THE <span>BOUNDARIES OF NLU.</span></h1>
+                <p class="hero-sub-desc">Contrast baseline model paths against fine-tuned local LoRA adapters. Monitor real-time classification performance, confidence intervals, and inference latency logs.</p>
+                
+                <!-- Quick scenario test chips -->
+                <div class="quick-scenarios">
+                    <span class="scenario-label">Quick Test Scenarios:</span>
+                    <div class="scenario-chips">
+                        <button class="chip-btn" onclick="fillAndRun('could you wire 100 dollars to John?')">
+                            <i class="fa-solid fa-money-bill-transfer"></i> Wire Money
+                        </button>
+                        <button class="chip-btn" onclick="fillAndRun('please translate my email to Spanish')">
+                            <i class="fa-solid fa-language"></i> Translate Text
+                        </button>
+                        <button class="chip-btn" onclick="fillAndRun('what is the weather like in Boston?')">
+                            <i class="fa-solid fa-cloud-sun"></i> Out of Scope
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="playground-wrapper">
+                <div class="cyber-card">
+                    <div class="cyber-card-title"><i class="fa-solid fa-magnifying-glass"></i> Analyze intent query</div>
+                    <div class="cyber-input-group">
+                        <input type="text" id="sentence-input" class="cyber-text-input" placeholder="Type a message (e.g. 'transfer 100 dollars')" value="could you wire 100 dollars to John?">
+                        <button class="cyber-btn" id="compare-btn" onclick="runCompare()">
+                            <i class="fa-solid fa-bolt"></i> Run Analysis
+                        </button>
+                    </div>
+
+                    <div class="compare-grid">
+                        <div class="model-card">
+                            <div class="model-card-title">Logistic Regression (Base)</div>
+                            <div class="model-status-dot prompt-status"><span></span> READY</div>
+                            <div class="model-intent" id="prompt-intent">—</div>
+                            <div class="model-meta">
+                                <span>Confidence: <strong id="prompt-conf">—</strong></span>
+                                <span>Latency: <strong id="prompt-latency">—</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="model-card finetuned">
+                            <div class="model-card-title">Fine-tuned LoRA (DistilBERT)</div>
+                            <div class="model-status-dot"><span></span> ACTIVE</div>
+                            <div class="model-intent" id="lora-intent">—</div>
+                            <div class="model-meta">
+                                <span>Confidence: <strong id="lora-conf">—</strong></span>
+                                <span>Latency: <strong id="lora-latency">—</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="latency-comp-wrapper">
+                        <h4 class="cyber-card-title" style="font-size: 0.85rem; margin-bottom: 0.75rem;"><i class="fa-solid fa-clock"></i> Latency Comparison</h4>
+                        <div class="latency-row">
+                            <div class="latency-label"><span>Logistic Regression</span><span id="prompt-latency-val">0 ms</span></div>
+                            <div class="latency-track"><div class="latency-fill" id="prompt-bar" style="width: 0%;"></div></div>
+                        </div>
+                        <div class="latency-row" style="margin-top: 0.75rem;">
+                            <div class="latency-label"><span>Fine-tuned LoRA</span><span id="lora-latency-val">0 ms</span></div>
+                            <div class="latency-track"><div class="latency-fill" id="lora-bar" style="width: 0%;"></div></div>
+                        </div>
+                    </div>
+
+                    <div id="match-alert" class="discrepancy-bar"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 2: TECHNOLOGY & EVALUATION METRICS (Flipped Layout: Visuals Left, Text Right) -->
+    <section id="section-1" class="scroll-section">
+        <div class="section-content evaluation-layout">
+            <div class="evaluation-visuals">
+                <div class="chart-split">
+                    <div class="cyber-card">
+                        <div class="cyber-card-title"><i class="fa-solid fa-bezier-curve"></i> ROC Micro-Average</div>
+                        <div class="chart-container">
+                            <canvas id="rocChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="cyber-card">
+                        <div class="cyber-card-title"><i class="fa-solid fa-chart-area"></i> PR Curve</div>
+                        <div class="chart-container">
+                            <canvas id="prChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cyber-card">
+                    <div class="cyber-card-title"><i class="fa-solid fa-table-cells"></i> Confusion Matrix Heatmap</div>
+                    <div class="matrix-wrapper" id="matrix-wrapper">
+                        <p style="padding: 2rem; text-align: center; color: var(--text-muted);">Matrix loading...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <span class="eyebrow">01 // PERFORMANCE METRICS</span>
+                <h2 class="section-title">Model <span>Classification Reports.</span></h2>
+                <p class="section-desc">Analyze macro validation metrics computed on the holdout evaluation split. Precision curves track overall system boundaries, F1 scores, memory footprints, and localized intent retrieval recall distributions.</p>
+                
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-val" id="eval-acc">94.8%</div>
+                        <div class="stat-label">Model Accuracy</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-val" id="eval-f1">94.5%</div>
+                        <div class="stat-label">F1 Macro Average</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-val" id="eval-lat">3.8 ms</div>
+                        <div class="stat-label">P95 Latency</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-val" id="eval-mem">318 MB</div>
+                        <div class="stat-label">VRAM Footprint</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 3: VISUALIZER & PREDICTION LOGS (Normal Layout: Table Left, Text Right) -->
+    <section id="section-2" class="scroll-section">
+        <div class="section-content logs-layout">
+            <div class="cyber-card">
+                <div class="cyber-card-title"><i class="fa-solid fa-list-check"></i> DB Prediction Queries</div>
+                <div class="table-scroller">
+                    <table class="cyber-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Sentence Query</th>
+                                <th>Model Route</th>
+                                <th>Predicted Intent</th>
+                                <th>Confidence</th>
+                                <th>Latency</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Logs loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="table-pagination">
+                    <span class="page-info" id="history-page-info">Showing 0-0 of 0</span>
+                    <div class="pagination-controls">
+                        <button class="page-btn" id="history-prev-btn" onclick="historyPage(-1)" disabled><i class="fa-solid fa-chevron-left"></i></button>
+                        <button class="page-btn" id="history-next-btn" onclick="historyPage(1)" disabled><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Description Text Column - Cube will sit lower under this text layout -->
+            <div class="logs-text-wrapper">
+                <div>
+                    <span class="eyebrow">02 // DATABASE INGESTION</span>
+                    <h2 class="section-title">Historical <span>Prediction Logs.</span></h2>
+                    <p class="section-desc">Trace past inference logs written dynamically into the SQLite database. Each record tracks sentence query texts, routing strategies, intent scores, and actual API processing latency.</p>
+                </div>
+                <!-- Bottom space left intentionally empty for the 3D cube placement -->
+                <div style="flex-grow: 1;"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SECTION 4: PERFORMANCE & TRAINING RUNS (Flipped Layout: Experiments Left, Parameters Right) -->
+    <section id="section-3" class="scroll-section">
+        <div class="section-content training-layout">
+            <div class="cyber-card">
+                <div class="cyber-card-title"><i class="fa-solid fa-layer-group"></i> Logged Training Experiments</div>
+                <div class="table-scroller">
+                    <table class="cyber-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>LR</th>
+                                <th>Epochs</th>
+                                <th>Batch Size</th>
+                                <th>Lora R</th>
+                                <th>Duration</th>
+                                <th>Checkpoint</th>
+                            </tr>
+                        </thead>
+                        <tbody id="experiments-table-body">
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">No experiments logged.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div>
+                <span class="eyebrow">03 // WEIGHTS OPTIMIZATION</span>
+                <h2 class="section-title">LoRA <span>Fine-Tuning Runs.</span></h2>
+                <p class="section-desc">Trigger supervised training runs on the tokenized training split. PEFT adapter weights are adapted dynamically to learn specific classifications while keeping core weights stable.</p>
+                
+                <div class="cyber-card">
+                    <div class="cyber-card-title"><i class="fa-solid fa-sliders"></i> Training Parameters</div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+                        <div>
+                            <label style="font-family: var(--font-tech); font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.4rem;">Learning Rate</label>
+                            <select id="train-lr" style="width: 100%; background: rgba(10,5,5,0.85); border: 1px solid var(--card-border); color: var(--text-white); padding: 0.5rem; border-radius: 8px; font-family: var(--font-mono); font-size: 0.85rem; outline: none;">
+                                <option value="0.00001">1e-5</option>
+                                <option value="0.00003" selected>3e-5 (Default)</option>
+                                <option value="0.00005">5e-5</option>
+                                <option value="0.0001">1e-4</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-family: var(--font-tech); font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.4rem;">Batch Size</label>
+                            <select id="train-batch" style="width: 100%; background: rgba(10,5,5,0.85); border: 1px solid var(--card-border); color: var(--text-white); padding: 0.5rem; border-radius: 8px; font-family: var(--font-mono); font-size: 0.85rem; outline: none;">
+                                <option value="8">8</option>
+                                <option value="16">16</option>
+                                <option value="32" selected>32 (Default)</option>
+                                <option value="64">64</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-family: var(--font-tech); font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.4rem;">Epochs</label>
+                            <select id="train-epochs" style="width: 100%; background: rgba(10,5,5,0.85); border: 1px solid var(--card-border); color: var(--text-white); padding: 0.5rem; border-radius: 8px; font-family: var(--font-mono); font-size: 0.85rem; outline: none;">
+                                <option value="1">1 Epoch</option>
+                                <option value="2">2 Epochs</option>
+                                <option value="3" selected>3 Epochs (Default)</option>
+                                <option value="5">5 Epochs</option>
+                                <option value="10">10 Epochs</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-family: var(--font-tech); font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.4rem;">LoRA Rank (r)</label>
+                            <select id="train-rank" style="width: 100%; background: rgba(10,5,5,0.85); border: 1px solid var(--card-border); color: var(--text-white); padding: 0.5rem; border-radius: 8px; font-family: var(--font-mono); font-size: 0.85rem; outline: none;">
+                                <option value="4">r = 4</option>
+                                <option value="8" selected>r = 8 (Default)</option>
+                                <option value="16">r = 16</option>
+                                <option value="32">r = 32</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button class="cyber-btn" id="train-btn" onclick="triggerTraining()" style="width: 100%; justify-content: center;">
+                        <i class="fa-solid fa-circle-play"></i> Trigger Fine-Tuning Job
+                    </button>
+                    
+                    <div style="margin-top: 1.5rem;">
+                        <h3 class="cyber-card-title" style="font-size: 0.9rem;">Active Job Tracking</h3>
+                        <div id="jobs-container">
+                            <p style="color: var(--text-muted); font-size: 0.85rem;">No active training jobs tracked.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Page state & logic script -->
+    <script>
+        let currentLimit = 10;
+        let currentOffset = 0;
+        let rocChartInstance = null;
+        let prChartInstance = null;
+        let activeJobId = null;
+        let jobTimer = null;
+        let activeSectionIndex = 0;
+
+        // Navigation Scroll Handler
+        function scrollToSection(index) {
+            gsap.to(window, {
+                scrollTo: { y: index * window.innerHeight },
+                duration: 1.2,
+                ease: "power3.inOut"
+            });
+        }
+
+        // Fill test chip scenario and trigger comparison inference
+        function fillAndRun(text) {
+            document.getElementById('sentence-input').value = text;
+            runCompare();
+        }
+
+        // Scroll spying to trigger nav state and backend loads
+        window.addEventListener('scroll', () => {
+            const scrollPos = window.scrollY + window.innerHeight / 3;
+            const index = Math.min(3, Math.max(0, Math.floor(scrollPos / window.innerHeight)));
+            
+            if (index !== activeSectionIndex) {
+                activeSectionIndex = index;
+                
+                // Update navigation visual indicators
+                document.querySelectorAll('.nav-link').forEach((link, idx) => {
+                    if (idx === index) link.classList.add('active');
+                    else link.classList.remove('active');
+                });
+
+                // Load endpoints lazily depending on viewport section
+                if (index === 1) {
+                    loadMetrics();
+                    loadCurves();
+                } else if (index === 2) {
+                    loadHistory();
+                } else if (index === 3) {
+                    loadExperiments();
+                }
+            }
+        });
+
+        // POST /compare
+        function runCompare() {
+            const btn = document.getElementById('compare-btn');
+            const input = document.getElementById('sentence-input');
+            const sentence = input.value.trim();
+            if (!sentence) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Running...';
+
+            fetch('/compare', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sentence: sentence })
+            })
+            .then(res => {
+                if (!res.ok) throw new Error("Inference failed");
+                return res.json();
+            })
+            .then(data => {
+                // Update Base Model (Logistic Regression)
+                document.getElementById('prompt-intent').innerText = data.prompt.predicted_intent;
+                document.getElementById('prompt-conf').innerText = (data.prompt.confidence * 100).toFixed(1) + '%';
+                document.getElementById('prompt-latency').innerText = data.prompt.latency_ms.toFixed(1) + ' ms';
+                document.getElementById('prompt-latency-val').innerText = data.prompt.latency_ms.toFixed(1) + ' ms';
+                
+                // Update Finetuned Model (DistilBERT)
+                document.getElementById('lora-intent').innerText = data.finetuned.predicted_intent;
+                document.getElementById('lora-conf').innerText = (data.finetuned.confidence * 100).toFixed(1) + '%';
+                document.getElementById('lora-latency').innerText = data.finetuned.latency_ms.toFixed(1) + ' ms';
+                document.getElementById('lora-latency-val').innerText = data.finetuned.latency_ms.toFixed(1) + ' ms';
+
+                // Update latency comparison bars
+                const maxLat = Math.max(data.prompt.latency_ms, data.finetuned.latency_ms, 1);
+                document.getElementById('prompt-bar').style.width = (data.prompt.latency_ms / maxLat * 100) + '%';
+                document.getElementById('lora-bar').style.width = (data.finetuned.latency_ms / maxLat * 100) + '%';
+
+                // Display Match Alert
+                const alert = document.getElementById('match-alert');
+                alert.style.display = 'flex';
+                if (data.match) {
+                    alert.className = 'discrepancy-bar match-yes';
+                    alert.innerHTML = '<i class="fa-solid fa-circle-check"></i> Models Agree on prediction!';
+                } else {
+                    alert.className = 'discrepancy-bar match-no';
+                    alert.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Discrepancy! Models disagree.';
+                }
+            })
+            .catch(err => {
+                alert("Error calling compare endpoint: " + err.message);
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Run Analysis';
+            });
+        }
+
+        // GET /metrics
+        function loadMetrics() {
+            fetch('/metrics')
+            .then(res => res.json())
+            .then(data => {
+                const loraMetrics = data.find(m => m.model_name === 'finetuned');
+                if (loraMetrics) {
+                    document.getElementById('eval-acc').innerText = (loraMetrics.accuracy * 100).toFixed(1) + '%';
+                    document.getElementById('eval-f1').innerText = (loraMetrics.f1 * 100).toFixed(1) + '%';
+                    document.getElementById('eval-lat').innerText = loraMetrics.latency_ms.toFixed(1) + ' ms';
+                    document.getElementById('eval-mem').innerText = loraMetrics.memory_usage_mb.toFixed(0) + ' MB';
+                }
+                
+                // Load confusion matrix
+                return fetch('/confusion-matrix?model=finetuned');
+            })
+            .then(res => res.json())
+            .then(matrix => {
+                renderConfusionMatrix(matrix);
+            })
+            .catch(err => console.log("Evaluation load failed:", err));
+        }
+
+        // Render Confusion Matrix heatmap table
+        function renderConfusionMatrix(matrix) {
+            const wrapper = document.getElementById('matrix-wrapper');
+            if (!matrix || matrix.length === 0) {
+                wrapper.innerHTML = '<p style="padding: 1.5rem;">Matrix empty.</p>';
+                return;
+            }
+            
+            const limit = Math.min(matrix.length, 12);
+            let html = '<table class="matrix-grid-table">';
+            
+            // Header
+            html += '<thead><tr><th></th>';
+            for (let i = 0; i < limit; i++) {
+                html += `<th>C${i}</th>`;
+            }
+            html += '</tr></thead><tbody>';
+            
+            // Rows
+            for (let r = 0; r < limit; r++) {
+                html += `<tr><th>C${r}</th>`;
+                for (let c = 0; c < limit; c++) {
+                    const val = matrix[r][c];
+                    let opacity = val > 0 ? Math.min(0.2 + (val / 10), 0.9) : 0;
+                    let cellBg = opacity > 0 ? `rgba(225, 27, 46, ${opacity})` : 'transparent';
+                    html += `<td style="background-color: ${cellBg}; font-weight: ${val > 0 ? '600' : 'normal'}">${val}</td>`;
+                }
+                html += '</tr>';
+            }
+            html += '</tbody></table>';
+            
+            wrapper.innerHTML = html;
+        }
+
+        // GET /curves
+        function loadCurves() {
+            fetch('/curves?model=finetuned')
+            .then(res => {
+                if (!res.ok) throw new Error("No curves report found");
+                return res.json();
+            })
+            .then(data => {
+                renderROC(data.roc_curve);
+                renderPR(data.precision_recall_curve);
+            })
+            .catch(err => console.log("Curves loading failed:", err));
+        }
+
+        function renderROC(points) {
+            const ctx = document.getElementById('rocChart').getContext('2d');
+            const fpr = points.map(p => p.fpr);
+            const tpr = points.map(p => p.tpr);
+            
+            if (rocChartInstance) rocChartInstance.destroy();
+            
+            rocChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: fpr,
+                    datasets: [{
+                        label: 'ROC Micro-Average',
+                        data: tpr,
+                        borderColor: '#E11B2E',
+                        backgroundColor: 'rgba(225, 27, 46, 0.05)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { type: 'linear', min: 0, max: 1, grid: { color: 'rgba(255,255,255,0.01)' }, ticks: { color: '#64748b' } },
+                        y: { type: 'linear', min: 0, max: 1, grid: { color: 'rgba(255,255,255,0.01)' }, ticks: { color: '#64748b' } }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#9a9694' } }
+                    }
+                }
+            });
+        }
+
+        function renderPR(points) {
+            const ctx = document.getElementById('prChart').getContext('2d');
+            const recall = points.map(p => p.recall);
+            const precision = points.map(p => p.precision);
+            
+            if (prChartInstance) prChartInstance.destroy();
+            
+            prChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: recall,
+                    datasets: [{
+                        label: 'Precision-Recall',
+                        data: precision,
+                        borderColor: '#FF2E3E',
+                        backgroundColor: 'rgba(255, 46, 62, 0.05)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { type: 'linear', min: 0, max: 1, grid: { color: 'rgba(255,255,255,0.01)' }, ticks: { color: '#64748b' } },
+                        y: { type: 'linear', min: 0, max: 1, grid: { color: 'rgba(255,255,255,0.01)' }, ticks: { color: '#64748b' } }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#9a9694' } }
+                    }
+                }
+            });
+        }
+
+        // GET /history
+        function loadHistory() {
+            const tbody = document.getElementById('history-table-body');
+            fetch(`/history?limit=${currentLimit}&offset=${currentOffset}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.predictions.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted)">No predictions found.</td></tr>';
+                    return;
+                }
+                
+                let html = '';
+                data.predictions.forEach(p => {
+                    const date = new Date(p.created_at).toLocaleString();
+                    const badgeClass = p.model_used === 'prompt' ? 'badge-prompt' : 'badge-lora';
+                    const routeName = p.model_used === 'prompt' ? 'Logistic Reg. (Base)' : 'Fine-tuned LoRA';
+                    html += `
+                        <tr>
+                            <td>${date}</td>
+                            <td>${p.sentence}</td>
+                            <td><span class="model-badge ${badgeClass}">${routeName}</span></td>
+                            <td style="font-weight: 600;">${p.predicted_intent}</td>
+                            <td>${(p.confidence * 100).toFixed(1)}%</td>
+                            <td>${p.latency.toFixed(1)} ms</td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+
+                const end = Math.min(currentOffset + currentLimit, data.total);
+                document.getElementById('history-page-info').innerText = `Showing ${currentOffset + 1}-${end} of ${data.total}`;
+                
+                document.getElementById('history-prev-btn').disabled = (currentOffset === 0);
+                document.getElementById('history-next-btn').disabled = (end >= data.total);
+            })
+            .catch(err => {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted)">Failed to load history logs.</td></tr>';
+            });
+        }
+
+        function historyPage(direction) {
+            currentOffset += direction * currentLimit;
+            if (currentOffset < 0) currentOffset = 0;
+            loadHistory();
+        }
+
+        // GET /experiments
+        function loadExperiments() {
+            const tbody = document.getElementById('experiments-table-body');
+            fetch('/experiments')
+            .then(res => res.json())
+            .then(data => {
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted)">No experiments logged yet.</td></tr>';
+                    return;
+                }
+                
+                let html = '';
+                data.forEach(e => {
+                    html += `
+                        <tr>
+                            <td style="font-weight: 600;">${e.experiment_name}</td>
+                            <td>${e.learning_rate}</td>
+                            <td>${e.epochs}</td>
+                            <td>${e.batch_size}</td>
+                            <td>${e.lora_rank}</td>
+                            <td>${e.training_time.toFixed(1)}s</td>
+                            <td><code style="font-size: 0.8rem; background: rgba(0,0,0,0.3); padding: 0.2rem; border-radius: 4px; color: var(--neon-red);">${e.checkpoint}</code></td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+            })
+            .catch(err => {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted)">Failed to load experiments listing.</td></tr>';
+            });
+        }
+
+        let isTrainingActive = false;
+
+        // POST /train
+        function triggerTraining() {
+            const btn = document.getElementById('train-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Queuing training...';
+
+            const lr = parseFloat(document.getElementById('train-lr').value);
+            const batchSize = parseInt(document.getElementById('train-batch').value);
+            const epochs = parseInt(document.getElementById('train-epochs').value);
+            const loraRank = parseInt(document.getElementById('train-rank').value);
+
+            const payload = {
+                learning_rate: lr,
+                batch_size: batchSize,
+                epochs: epochs,
+                lora_rank: loraRank
+            };
+
+            fetch('/train/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                activeJobId = data.job_id;
+                isTrainingActive = true;
+                trackJobStatus();
+                jobTimer = setInterval(trackJobStatus, 3000);
+            })
+            .catch(err => {
+                alert("Failed to start training job: " + err.message);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-circle-play"></i> Trigger Fine-Tuning Job';
+            });
+        }
+
+        function trackJobStatus() {
+            if (!activeJobId) return;
+            
+            fetch(`/train/status/${activeJobId}`)
+            .then(res => res.json())
+            .then(job => {
+                const container = document.getElementById('jobs-container');
+                let tagClass = 'active';
+                if (job.status === 'completed') tagClass = 'success';
+                if (job.status === 'failed') tagClass = 'fail';
+
+                if (job.status === 'running') {
+                    isTrainingActive = true;
+                } else if (job.status === 'completed' || job.status === 'failed') {
+                    isTrainingActive = false;
+                }
+
+                let errorHtml = job.error ? `<p style="color: var(--neon-red); font-size: 0.85rem; margin-top: 0.5rem;">Error: ${job.error}</p>` : '';
+                let checkpointHtml = job.checkpoint ? `<p style="font-size: 0.85rem; margin-top: 0.5rem;">Checkpoint: <code>${job.checkpoint}</code></p>` : '';
+
+                container.innerHTML = `
+                    <div class="train-job-row">
+                        <div class="job-detail">
+                            <h4>Job ID: ${job.job_id}</h4>
+                            <p>Started: ${new Date(job.start_time * 1000).toLocaleTimeString()}</p>
+                            ${checkpointHtml}
+                            ${errorHtml}
+                        </div>
+                        <span class="status-tag ${tagClass}">${job.status.toUpperCase()}</span>
+                    </div>
+                `;
+
+                if (job.status === 'completed' || job.status === 'failed') {
+                    clearInterval(jobTimer);
+                    document.getElementById('train-btn').disabled = false;
+                    document.getElementById('train-btn').innerHTML = '<i class="fa-solid fa-circle-play"></i> Trigger Fine-Tuning Job';
+                    activeJobId = null;
+                    loadExperiments();
+                }
+            })
+            .catch(err => {
+                console.log("Job status check error:", err);
+            });
+        }
+
+        // Initialize state on playground section immediately
+        window.addEventListener('load', () => {
+            // Load base stuff
+        });
+    </script>
+
+    <!-- Unified WebGL 3D Solving Cube Centerpiece Script -->
+    <script>
+        // Setup Three.js Scene, Camera, Renderer
+        const webglContainer = document.getElementById('webgl-container');
+        const scene = new THREE.Scene();
+        
+        scene.fog = new THREE.FogExp2(0x0a0505, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.z = 24;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.25;
+        webglContainer.appendChild(renderer.domElement);
+
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0x0e0606, 1.3);
+        scene.add(ambientLight);
+
+        const redGlowLight = new THREE.PointLight(0xff2e3e, 4, 30);
+        redGlowLight.position.set(0, 0, 0);
+        scene.add(redGlowLight);
+
+        const fillLight = new THREE.DirectionalLight(0xffffff, 0.75);
+        fillLight.position.set(5, 10, 7);
+        scene.add(fillLight);
+
+        // --- CUBE BUILDER STRUCTURE (3x3x3 grid) ---
+        const cubeletsGroup = new THREE.Group();
+        scene.add(cubeletsGroup);
+
+        const cubelets = [];
+        const cubeletSize = 1.6;
+        const gap = 0.15;
+        
+        const panelMaterial = new THREE.MeshStandardMaterial({
+            color: 0x1c1a19,
+            roughness: 0.35,
+            metalness: 0.85
+        });
+
+        // 3D Hexagonal Glowing Core
+        const coreGeometry = new THREE.CylinderGeometry(1.4, 1.4, 2.2, 6);
+        const coreMaterial = new THREE.MeshBasicMaterial({
+            color: 0xff2e3e,
+            toneMapped: false,
+            transparent: true,
+            opacity: 0.85
+        });
+        const coreMesh = new THREE.Mesh(coreGeometry, coreMaterial);
+        scene.add(coreMesh);
+
+        // Outer glow wireframe for core
+        const coreWireframe = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.5, 1.5, 2.3, 6),
+            new THREE.MeshBasicMaterial({
+                color: 0xff6b4a,
+                wireframe: true,
+                toneMapped: false
+            })
+        );
+        coreMesh.add(coreWireframe);
+
+        // Create 26 outer cubelets
+        for (let x = -1; x <= 1; x++) {
+            for (let y = -1; y <= 1; y++) {
+                for (let z = -1; z <= 1; z++) {
+                    if (x === 0 && y === 0 && z === 0) continue;
+
+                    const cubeletGroup = new THREE.Group();
+                    
+                    const boxGeom = new THREE.BoxGeometry(cubeletSize, cubeletSize, cubeletSize);
+                    const blockMesh = new THREE.Mesh(boxGeom, panelMaterial);
+                    cubeletGroup.add(blockMesh);
+
+                    // PCB neon edge glow line helper
+                    const traceWireframe = new THREE.BoxHelper(blockMesh, 0xff2e3e);
+                    traceWireframe.scale.set(0.98, 0.98, 0.98);
+                    cubeletGroup.add(traceWireframe);
+
+                    cubeletGroup.position.set(
+                        x * (cubeletSize + gap),
+                        y * (cubeletSize + gap),
+                        z * (cubeletSize + gap)
+                    );
+
+                    cubeletGroup.userData = {
+                        gridX: x,
+                        gridY: y,
+                        gridZ: z,
+                        originalPos: cubeletGroup.position.clone()
+                    };
+
+                    cubeletsGroup.add(cubeletGroup);
+                    cubelets.push(cubeletGroup);
+                }
+            }
+        }
+
+        // --- ORBITING NEBULOUS EMBERS SYSTEM ---
+        const particleCount = 150;
+        const particleGeometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+        
+        const orbitRadii = [];
+        const orbitSpeeds = [];
+        const orbitAxes = [];
+
+        for (let i = 0; i < particleCount; i++) {
+            const radius = Math.random() * 5 + 4;
+            const angle = Math.random() * Math.PI * 2;
+            const speed = (Math.random() * 0.015 + 0.005);
+            
+            orbitRadii.push(radius);
+            orbitSpeeds.push(speed);
+            
+            const axis = new THREE.Vector3(
+                Math.random() - 0.5,
+                Math.random() - 0.5,
+                Math.random() - 0.5
+            ).normalize();
+            orbitAxes.push(axis);
+
+            const initialPos = new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+            initialPos.applyAxisAngle(axis, Math.random() * Math.PI);
+
+            positions[i * 3] = initialPos.x;
+            positions[i * 3 + 1] = initialPos.y;
+            positions[i * 3 + 2] = initialPos.z;
+
+            colors[i * 3] = 1.0;
+            colors[i * 3 + 1] = Math.random() * 0.35 + 0.15;
+            colors[i * 3 + 2] = 0.1;
+        }
+
+        particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        particleGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const particleMaterial = new THREE.PointsMaterial({
+            size: 0.16,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.75,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        const particlesCloud = new THREE.Points(particleGeometry, particleMaterial);
+        scene.add(particlesCloud);
+
+        // --- RUBIK TWISTS SOLVING LOOP LOGIC ---
+        let isTwisting = false;
+
+        function getCubeletsInSlice(axis, coordVal) {
+            const coordKey = `grid${axis.toUpperCase()}`;
+            return cubelets.filter(c => c.userData[coordKey] === coordVal);
+        }
+
+        function rotateSlice(axis, coordVal, angleOffset) {
+            return new Promise((resolve) => {
+                if (isTwisting) {
+                    resolve();
+                    return;
+                }
+                isTwisting = true;
+
+                const sliceCubelets = getCubeletsInSlice(axis, coordVal);
+                
+                const pivot = new THREE.Group();
+                cubeletsGroup.add(pivot);
+
+                sliceCubelets.forEach(c => {
+                    pivot.attach(c);
+                });
+
+                // Snappy, soft eased rotation
+                const duration = 0.32;
+                const vars = { ease: "power2.inOut" };
+                vars[axis] = `+=${angleOffset}`;
+                vars.onComplete = () => {
+                    sliceCubelets.forEach(c => {
+                        cubeletsGroup.attach(c);
+                        
+                        c.position.x = Math.round(c.position.x / (cubeletSize + gap)) * (cubeletSize + gap);
+                        c.position.y = Math.round(c.position.y / (cubeletSize + gap)) * (cubeletSize + gap);
+                        c.position.z = Math.round(c.position.z / (cubeletSize + gap)) * (cubeletSize + gap);
+
+                        c.userData.gridX = Math.round(c.position.x / (cubeletSize + gap));
+                        c.userData.gridY = Math.round(c.position.y / (cubeletSize + gap));
+                        c.userData.gridZ = Math.round(c.position.z / (cubeletSize + gap));
+                    });
+
+                    cubeletsGroup.remove(pivot);
+                    isTwisting = false;
+                    resolve();
+                };
+
+                gsap.to(pivot.rotation, duration, vars);
+            });
+        }
+
+        const moveHistory = [];
+        let isSolving = false;
+
+        function generateRandomMove() {
+            const axes = ['x', 'y', 'z'];
+            const coords = [-1, 0, 1];
+            const angles = [Math.PI / 2, -Math.PI / 2];
+
+            return {
+                axis: axes[Math.floor(Math.random() * axes.length)],
+                coord: coords[Math.floor(Math.random() * coords.length)],
+                angle: angles[Math.floor(Math.random() * angles.length)]
+            };
+        }
+
+        async function runAutoSolveLoop() {
+            await sleep(2000);
+
+            // 1. Scramble (apply 6 random twists)
+            isSolving = false;
+            for (let i = 0; i < 6; i++) {
+                const move = generateRandomMove();
+                moveHistory.push(move);
+                await rotateSlice(move.axis, move.coord, move.angle);
+                await sleep(200);
+            }
+
+            // Scramble hold
+            await sleep(1000);
+
+            // 2. Solve (execute reverse steps)
+            isSolving = true;
+            while (moveHistory.length > 0) {
+                const move = moveHistory.pop();
+                await rotateSlice(move.axis, move.coord, -move.angle);
+                await sleep(200);
+            }
+
+            // Solved Glow Pulse
+            triggerSolvePulse();
+
+            setTimeout(runAutoSolveLoop, 1500);
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function triggerSolvePulse() {
+            gsap.to(coreMaterial, { opacity: 1.0, duration: 0.1 });
+            gsap.to(coreMesh.scale, { x: 1.4, y: 1.4, z: 1.4, duration: 0.15, yoyo: true, repeat: 1 });
+            gsap.to(redGlowLight, { intensity: 8, duration: 0.15, yoyo: true, repeat: 1 });
+            gsap.to(coreMaterial, { opacity: 0.85, duration: 0.6, delay: 0.2 });
+        }
+
+        // --- DYNAMIC LOCATION & ROTATION LERPING FOR SCROLL SECTIONS ---
+        let currentX = window.innerWidth * 0.80;
+        let currentY = window.innerHeight * 0.5;
+        let targetX = currentX;
+        let targetY = currentY;
+        
+        let currentRotAngle = 0;
+        let targetRotAngle = 0;
+
+        let targetExplosion = 0;
+        let currentExplosion = 0;
+
+        let targetParallaxX = 0;
+        let targetParallaxY = 0;
+        let currentParallaxX = 0;
+        let currentParallaxY = 0;
+        
+        let scrollYProgress = 0;
+        let lastScrollY = window.scrollY;
+        let isScrollingDown = true;
+
+        window.addEventListener('scroll', () => {
+            const currentScrollY = window.scrollY;
+            if (currentScrollY > lastScrollY) {
+                isScrollingDown = true;
+            } else if (currentScrollY < lastScrollY) {
+                isScrollingDown = false;
+            }
+            lastScrollY = currentScrollY;
+            updateScrollMetrics();
+        });
+
+        function updateScrollMetrics() {
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            scrollYProgress = window.scrollY / Math.max(1, maxScroll);
+            
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+
+            // Depending on scroll direction, define different trajectories for position & rotation!
+            if (isScrollingDown) {
+                // --- SCROLLING DOWN TRAJECTORY (Low sweeping glides and positive forward rolls) ---
+                if (scrollYProgress <= 0.25) {
+                    // Section 0: Overview / Playground (Right-Center)
+                    const t = scrollYProgress / 0.25;
+                    targetX = width * 0.80;
+                    targetY = height * 0.50;
+                    targetRotAngle = t * Math.PI * 0.5;
+                    targetExplosion = 0;
+                } else if (scrollYProgress > 0.25 && scrollYProgress <= 0.60) {
+                    // Section 1: Technology / Evaluation (Far Left)
+                    const t = (scrollYProgress - 0.25) / 0.35;
+                    targetX = width * (0.80 - t * 0.62); // Sweep from 80% to 18%
+                    targetY = height * (0.50 + t * 0.08); // Lower down slightly
+                    targetRotAngle = Math.PI * (0.5 + t * 0.8);
+                    targetExplosion = t * 0.70;
+                } else if (scrollYProgress > 0.60 && scrollYProgress <= 0.85) {
+                    // Section 2: Visualizer / Logs (Far Right, Bottom quadrant)
+                    const t = (scrollYProgress - 0.60) / 0.25;
+                    targetX = width * (0.18 + t * 0.64); // Sweep from 18% to 82%
+                    targetY = height * (0.58 + t * 0.14); // Pushed lower to 72%
+                    targetRotAngle = Math.PI * (1.3 + t * 0.7);
+                    targetExplosion = (1 - t) * 0.70;
+                } else {
+                    // Section 3: Performance / Training (Far Left)
+                    const t = (scrollYProgress - 0.85) / 0.15;
+                    targetX = width * (0.82 - t * 0.64); // Sweep from 82% to 18%
+                    targetY = height * (0.72 - t * 0.22); // Rise up to 50%
+                    targetRotAngle = Math.PI * (2.0 + t * 0.6);
+                    targetExplosion = 0.1 * (1 - t);
+                }
+            } else {
+                // --- SCROLLING UP TRAJECTORY (High looping glides and negative reverse rolls) ---
+                if (scrollYProgress <= 0.25) {
+                    // Section 0: Overview / Playground
+                    const t = scrollYProgress / 0.25;
+                    targetX = width * 0.78;
+                    targetY = height * 0.45; // slightly higher
+                    targetRotAngle = -t * Math.PI * 0.6;
+                    targetExplosion = 0;
+                } else if (scrollYProgress > 0.25 && scrollYProgress <= 0.60) {
+                    // Section 1: Technology / Evaluation
+                    const t = (scrollYProgress - 0.25) / 0.35;
+                    targetX = width * (0.78 - t * 0.58);
+                    targetY = height * (0.45 - t * 0.05); // higher vertical trajectory
+                    targetRotAngle = -Math.PI * (0.6 + t * 0.7);
+                    targetExplosion = t * 0.75; // higher explosion rate
+                } else if (scrollYProgress > 0.60 && scrollYProgress <= 0.85) {
+                    // Section 2: Visualizer / Logs
+                    const t = (scrollYProgress - 0.60) / 0.25;
+                    targetX = width * (0.20 + t * 0.60);
+                    targetY = height * (0.40 + t * 0.25); // vertical plunge
+                    targetRotAngle = -Math.PI * (1.3 + t * 0.9);
+                    targetExplosion = (1 - t) * 0.75;
+                } else {
+                    // Section 3: Performance / Training
+                    const t = (scrollYProgress - 0.85) / 0.15;
+                    targetX = width * (0.80 - t * 0.62);
+                    targetY = height * (0.65 - t * 0.20);
+                    targetRotAngle = -Math.PI * (2.2 + t * 0.8);
+                    targetExplosion = 0.0;
+                }
+            }
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            targetParallaxX = (e.clientX / window.innerWidth - 0.5) * 1.5;
+            targetParallaxY = (e.clientY / window.innerHeight - 0.5) * 1.5;
+        });
+
+        // --- TICK ANIMATION LOOP (60 FPS) ---
+        let frameCount = 0;
+
+        function tick() {
+            frameCount++;
+            const time = frameCount * 0.01;
+
+            // Interpolate dynamic center coords, rotation angle, and explosion factor
+            currentX += (targetX - currentX) * 0.055;
+            currentY += (targetY - currentY) * 0.055;
+            currentRotAngle += (targetRotAngle - currentRotAngle) * 0.055;
+            currentExplosion += (targetExplosion - currentExplosion) * 0.055;
+
+            // Parallax lerping
+            currentParallaxX += (targetParallaxX - currentParallaxX) * 0.055;
+            currentParallaxY += (targetParallaxY - currentParallaxY) * 0.055;
+
+            // Project 2D coordinates into 3D world space coordinates targeting camera
+            const vec = new THREE.Vector3(
+                (currentX / window.innerWidth) * 2 - 1,
+                -(currentY / window.innerHeight) * 2 + 1,
+                0.5
+            );
+            vec.unproject(camera);
+            const dir = vec.sub(camera.position).normalize();
+            const distance = -camera.position.z / dir.z;
+            const newPos = camera.position.clone().add(dir.multiplyScalar(distance));
+            
+            cubeletsGroup.position.x = newPos.x;
+            cubeletsGroup.position.y = newPos.y;
+            coreMesh.position.copy(cubeletsGroup.position);
+            particlesCloud.position.copy(cubeletsGroup.position);
+
+            // Rotate cubeletsGroup continuously + add parallax (speed up if training)
+            const baseSpeedMult = isTrainingActive ? 4.5 : 1.0;
+            cubeletsGroup.rotation.y = time * 0.08 * baseSpeedMult + currentRotAngle + currentParallaxX;
+            cubeletsGroup.rotation.x = time * 0.04 * baseSpeedMult + currentParallaxY;
+
+            // Rotate Core cylinder (speed up and pulse color if training)
+            coreMesh.rotation.copy(cubeletsGroup.rotation);
+            coreMesh.rotation.y = -time * 0.25 * baseSpeedMult;
+            
+            if (isTrainingActive) {
+                // Pulse core yellow/orange
+                coreMaterial.color.setHex(0xffa200);
+                redGlowLight.color.setHex(0xffa200);
+                redGlowLight.intensity = 6 + Math.sin(time * 15) * 3;
+            } else {
+                coreMaterial.color.setHex(0xff2e3e);
+                redGlowLight.color.setHex(0xff2e3e);
+                redGlowLight.intensity = 4;
+            }
+
+            // Particle ellipse rotation (speed up if training)
+            const positionsAttr = particlesCloud.geometry.attributes.position.array;
+            const colorsAttr = particlesCloud.geometry.attributes.color.array;
+            for (let i = 0; i < particleCount; i++) {
+                const radius = orbitRadii[i];
+                const speed = orbitSpeeds[i] * (isTrainingActive ? 3.5 : 1.0);
+                const axis = orbitAxes[i];
+                
+                const angle = time * speed * 25;
+                const posVec = new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+                posVec.applyAxisAngle(axis, 1.0);
+
+                positionsAttr[i * 3] = posVec.x;
+                positionsAttr[i * 3 + 1] = posVec.y;
+                positionsAttr[i * 3 + 2] = posVec.z;
+
+                // Dynamically update colors to yellow/gold plasma if training is active
+                if (isTrainingActive) {
+                    colorsAttr[i * 3] = 1.0;
+                    colorsAttr[i * 3 + 1] = 0.65 + Math.random() * 0.35;
+                    colorsAttr[i * 3 + 2] = 0.0;
+                } else {
+                    colorsAttr[i * 3] = 1.0;
+                    colorsAttr[i * 3 + 1] = Math.random() * 0.35 + 0.15;
+                    colorsAttr[i * 3 + 2] = 0.1;
+                }
+            }
+            particlesCloud.geometry.attributes.position.needsUpdate = true;
+            particlesCloud.geometry.attributes.color.needsUpdate = true;
+            particlesCloud.rotation.y = time * 0.05 * baseSpeedMult;
+
+            // Apply explosion offset space to individual cubelets
+            cubelets.forEach(c => {
+                const orig = c.userData.originalPos;
+                c.position.x = orig.x + (orig.x * currentExplosion * 1.6);
+                c.position.y = orig.y + (orig.y * currentExplosion * 1.6);
+                c.position.z = orig.z + (orig.z * currentExplosion * 1.6);
+            });
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(tick);
+        }
+
+        // Initialize WebGL pipeline on startup
+        updateScrollMetrics();
+        runAutoSolveLoop();
+        tick();
+
+        // Responsive Resize Listener
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updateScrollMetrics();
+        });
+    </script>
+</body>
+</html>

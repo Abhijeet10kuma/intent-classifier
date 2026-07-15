@@ -1,0 +1,58 @@
+# Environment & secrets
+.env
+backend/.env
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Testing & tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ML artifacts (large; regenerate locally)
+checkpoints/
+backend/checkpoints/
+*.pt
+*.bin
+*.safetensors
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+data/dev.db
+
+# Logs & runtime output
+backend/logs/*
+!backend/logs/.gitkeep
+backend/reports/*
+!backend/reports/.gitkeep
+
+# Optional: uncomment if you don't want processed datasets in the repo
+# data/processed/

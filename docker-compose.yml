@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: intent_classifier_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: intentclassifier
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d intentclassifier"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: intent_classifier_api
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/intentclassifier
+      - SECRET_KEY=devsecretkeychangeinprod
+      - MODEL_PATH=checkpoints/
+      - API_KEYS=dev_key_1,dev_key_2
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app/backend
+      - ./data:/app/data
+      - ./archive:/app/archive
+      - checkpoints:/app/backend/checkpoints
+      - logs:/app/backend/logs
+      - reports:/app/backend/reports
+
+volumes:
+  postgres_data:
+  checkpoints:
+  logs:
+  reports:
