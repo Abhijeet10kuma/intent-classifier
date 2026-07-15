@@ -17,6 +17,11 @@ os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///d:/INTENTCLASSIFIER/data/dev.d
 os.environ["SECRET_KEY"] = "testsecretkeyforhardening"
 os.environ["MODEL_PATH"] = "checkpoints/"
 
+# Mock the prompting model loading to avoid downloading/loading Qwen in tests
+from unittest.mock import MagicMock
+import backend.services.prompt_engine
+backend.services.prompt_engine.init_prompt_model = MagicMock()
+
 from backend.main import app
 from backend.database.connection import engine
 

@@ -22,6 +22,12 @@ class InterceptHandler(logging.Handler):
         logger.opt(depth=depth, exception=record.exc_info).log(level, record.getMessage())
 
 def setup_logging() -> None:
+    # Ensure stdout handles unicode characters on Windows (like emoji icons in serialize=True)
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+
     # Remove default loguru handler
     logger.remove()
     
