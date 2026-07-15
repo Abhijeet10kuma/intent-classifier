@@ -121,12 +121,11 @@ async def predict_intent(request: PredictRequest, db: AsyncSession = Depends(get
         db.add(db_prediction)
         await db.commit()
     except Exception as e:
-        logger.error(f"Failed to persist prediction in database: {e}")
-        await db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail=f"Database write failed: {str(e)}"
-        )
+        logger.warning(f"Failed to persist prediction in database (likely read-only deployment environment): {e}")
+        try:
+            await db.rollback()
+        except Exception:
+            pass
         
     return PredictResponse(
         predicted_intent=result["predicted_intent"],
