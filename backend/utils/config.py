@@ -32,9 +32,9 @@ class TrainingConfig(BaseModel):
 class Settings(BaseSettings):
     # Secrets loaded from environment/.env
     API_KEYS: str = ""
-    DATABASE_URL: str
+    DATABASE_URL: str = "sqlite+aiosqlite:///d:/INTENTCLASSIFIER/data/dev.db"
     MODEL_PATH: str = "checkpoints/"
-    SECRET_KEY: str
+    SECRET_KEY: str = "devsecretkeychangeinprod"
 
     # Directories (resolved relative to workspace root)
     DATA_DIR: Path = BASE_DIR.parent / "data"
@@ -77,10 +77,15 @@ def load_settings() -> Settings:
                 training_data = yaml_content["training"]
 
     # 3. Instantiate settings
-    return Settings(
+    s = Settings(
         model=ModelConfig(**model_data) if model_data else ModelConfig(),
         training=TrainingConfig(**training_data) if training_data else TrainingConfig()
     )
+    # Check if running in Vercel environment
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        s.DATABASE_URL = "sqlite+aiosqlite:///:memory:"
+        logger.info("Vercel environment detected. Overriding DATABASE_URL to in-memory SQLite.")
+    return s
 
 # Singleton settings instance
 settings = load_settings()

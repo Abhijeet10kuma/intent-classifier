@@ -15,6 +15,13 @@ setup_logging()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting IntentClassifier Pro Backend API...")
+    # Initialize database tables and seed metrics if empty
+    try:
+        from backend.database.connection import init_db
+        await init_db()
+    except Exception as e:
+        logger.error(f"Failed to initialize database during lifespan startup: {e}")
+        
     # Pre-load/warmup prompt model once at process startup
     try:
         init_prompt_model()
