@@ -22,28 +22,32 @@ class InterceptHandler(logging.Handler):
         logger.opt(depth=depth, exception=record.exc_info).log(level, record.getMessage())
 
 def setup_logging() -> None:
-    # Ensure stdout handles unicode characters on Windows (like emoji icons in serialize=True)
     try:
-        sys.stdout.reconfigure(encoding='utf-8')
-    except Exception:
-        pass
+        # Ensure stdout handles unicode characters on Windows (like emoji icons in serialize=True)
+        try:
+            sys.stdout.reconfigure(encoding='utf-8')
+        except Exception:
+            pass
 
-    # Remove default loguru handler
-    logger.remove()
-    
-    # Add custom handler to output structured JSON to stdout
-    logger.add(
-        sys.stdout,
-        serialize=True,
-        level="INFO",
-        colorize=False
-    )
-    
-    # Intercept root logging
-    logging.basicConfig(handlers=[InterceptHandler()], level=0, force=True)
-    
-    # Route specific library loggers to loguru
-    for name in ["uvicorn", "uvicorn.error", "uvicorn.access", "sqlalchemy", "alembic"]:
-        _logger = logging.getLogger(name)
-        _logger.handlers = [InterceptHandler()]
-        _logger.propagate = False
+        # Remove default loguru handler
+        logger.remove()
+        
+        # Add custom handler to output structured JSON to stdout
+        logger.add(
+            sys.stdout,
+            serialize=True,
+            level="INFO",
+            colorize=False
+        )
+        
+        # Intercept root logging
+        logging.basicConfig(handlers=[InterceptHandler()], level=0, force=True)
+        
+        # Route specific library loggers to loguru
+        for name in ["uvicorn", "uvicorn.error", "uvicorn.access", "sqlalchemy", "alembic"]:
+            _logger = logging.getLogger(name)
+            _logger.handlers = [InterceptHandler()]
+            _logger.propagate = False
+    except Exception as e:
+        import sys
+        print(f"Warning: Failed to setup custom structured logging: {e}", file=sys.stderr)

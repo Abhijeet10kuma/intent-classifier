@@ -4,6 +4,7 @@ from typing import List
 import yaml
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from loguru import logger
 
 # Base directory of the project (backend/)
 BASE_DIR = Path(__file__).resolve().parent.parent
